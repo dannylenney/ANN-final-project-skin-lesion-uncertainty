@@ -52,6 +52,10 @@ def extract_embeddings(
         pixel_values = inputs["pixel_values"].to(device)
         with torch.inference_mode():
             features = model.get_image_features(pixel_values=pixel_values)
+            if hasattr(features, "pooler_output"):
+                features = features.pooler_output
+            if not isinstance(features, torch.Tensor):
+                raise TypeError(f"Expected image embedding tensor, got {type(features)}")
         all_embeddings.append(features.detach().float().cpu().numpy())
 
     embeddings = np.concatenate(all_embeddings, axis=0).astype(np.float32, copy=False)
