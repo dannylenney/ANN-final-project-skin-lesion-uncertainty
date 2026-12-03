@@ -3,12 +3,15 @@
 Final project for Artificial Neural Networks and Deep Learning B (DIS Copenhagen, Fall 2026).
 Danny Lenney, Jachin Choi, Ofri Geva.
 
-Can a medical vision-language model find the skin lesion cases it is unsure about, and explain them in words?
+Which models flag their own mistakes, especially for rare diagnoses, and what do image-based explanations show about the cases they find uncertain?
 
 ## Data
 
 We use HAM10000 (10,015 dermatoscope images, 7 diagnoses) from the ISIC 2018 Challenge, Task 3.
-The data is not stored in this repo. Download it from https://challenge.isic-archive.com/data/ and place it in `data/raw/`.
+From the repository root, run `python -m src.download_data --unzip` to download and extract the ISIC images and labels. The downloader uses `DATA_DIR` or defaults to `data/raw/`. [Download script](src/download_data.py)
+
+Download the HAM10000 lesion segmentation masks separately from Harvard Dataverse, accept the dataset terms, and store them alongside the raw data. These masks are used to measure how much of each heatmap falls inside the lesion. [Mask download](https://doi.org/10.7910/DVN/DBW86T) · [Storage and verification instructions in #36](https://github.com/dannylenney/ANN-final-project-skin-lesion-uncertainty/issues/36)
+
 License: CC-BY-NC. Citation: Tschandl, P., Rosendahl, C., & Kittler, H. (2018). Scientific Data. doi:10.1038/sdata.2018.161
 
 ## Data split
