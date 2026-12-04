@@ -1,0 +1,16 @@
+{
+  "model": "imagenet_cnn",
+  "commit": "2c763d9c63c5de1f6c436dcb5f9566ea79a68eaf",
+  "stage1_lr": 0.001,
+  "stage2_lr": 1e-05,
+  "stage1_epochs": 10,
+  "stage2_epochs": 40,
+  "patience": 10,
+  "stage2_first_layer": "block6a_expand_conv",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "date": "2026-12-04T20:25:57+00:00"
+}
