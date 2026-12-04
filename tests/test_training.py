@@ -5,13 +5,14 @@ import pandas as pd
 import pytest
 import tensorflow as tf
 
-from src.cnn_models import build_scratch_cnn
+from src.cnn_models import build_efficientnet, build_scratch_cnn
 from src.training import (
     balanced_accuracy_from_file,
     class_weights,
     save_predictions,
     set_seed,
     train_model,
+    train_two_stage,
 )
 
 # 10 nv, 5 mel, 1 of every other class: 20 labels.
@@ -61,3 +62,15 @@ def test_train_model_one_epoch():
     history = train_model(build_scratch_cnn(input_size=32), dataset, dataset,
                           class_weight={i: 1.0 for i in range(7)}, seed=0, epochs=1)
     assert {"loss", "val_loss"} <= set(history.history)
+
+
+def test_train_two_stage_one_epoch_each():
+    set_seed(0)
+    images = np.random.default_rng(0).random((8, 32, 32, 3), dtype=np.float32)
+    dataset = tf.data.Dataset.from_tensor_slices((images, np.arange(8) % 7)).batch(4)
+    model = build_efficientnet(input_size=32, weights=None)
+    history, stage1_probs = train_two_stage(model, dataset, dataset, {i: 1.0 for i in range(7)}, seed=0,
+                                            stage1_epochs=1, stage2_epochs=1)
+    assert history["stage"].tolist() == [1, 2]
+    assert {"loss", "val_loss"} <= set(history.columns)
+    assert stage1_probs.shape == (8, 7)

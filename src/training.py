@@ -7,6 +7,7 @@ import pandas as pd
 import tensorflow as tf
 from sklearn.metrics import balanced_accuracy_score
 
+from src.cnn_models import STAGE2_FIRST_LAYER, freeze_base, unfreeze_top
 from src.data import CLASSES, REPO_ROOT
 
 PREDICTIONS_DIR = REPO_ROOT / "results" / "predictions"
@@ -47,6 +48,27 @@ def train_model(model, train_ds, val_ds, class_weight, seed, lr=0.001, epochs=50
                                                       restore_best_weights=True)
     return model.fit(train_ds, validation_data=val_ds, epochs=epochs, class_weight=class_weight,
                      callbacks=[early_stopping], shuffle=False, verbose=2)  # datasets shuffle themselves
+
+
+def train_two_stage(model, train_ds, val_ds, class_weight, seed, stage1_lr=1e-3, stage2_lr=1e-5,
+                    stage1_epochs=10, stage2_epochs=40, patience=10, first_unfrozen=STAGE2_FIRST_LAYER):
+    """Fine-tune a build_efficientnet model in two stages, both with train_model.
+
+    Stage 1 trains the head with the base frozen. Stage 2 starts from stage 1's best
+    weights and also trains the base from first_unfrozen on (BatchNormalization stays
+    frozen). Returns (history, stage1_probs): one DataFrame with a "stage" column, and
+    the validation probabilities after stage 1 (for the stage 1 vs stage 2 comparison).
+    """
+    freeze_base(model)
+    stage1 = train_model(model, train_ds, val_ds, class_weight, seed, lr=stage1_lr,
+                         epochs=stage1_epochs, patience=patience)
+    stage1_probs = model.predict(val_ds, verbose=0)
+    unfreeze_top(model, first_unfrozen)
+    stage2 = train_model(model, train_ds, val_ds, class_weight, seed, lr=stage2_lr,
+                         epochs=stage2_epochs, patience=patience)
+    history = pd.concat([pd.DataFrame(stage1.history).assign(stage=1),
+                         pd.DataFrame(stage2.history).assign(stage=2)], ignore_index=True)
+    return history, stage1_probs
 
 
 def save_predictions(model_name, seed, split_name, image_ids, labels, probs, out_dir=None):
