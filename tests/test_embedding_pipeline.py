@@ -105,3 +105,29 @@ def test_rejects_missing_images(tmp_path):
             "fake", "train", ["missing_image"], image_dir, output_dir,
             None, None, "cpu", fake_extract
         )
+
+
+@pytest.mark.parametrize("encoder,width", [("biomedclip", 512), ("monet", 768)])
+def test_wrong_width_is_rejected_before_save_and_on_cache_hit(tmp_path, encoder, width):
+    make_test_images(tmp_path, ["image_1"])
+    args = (encoder, "train", ["image_1"], tmp_path, tmp_path, None, None, "cpu", fake_extract)
+    with pytest.raises(ValueError, match=f"Expected {width} embedding columns"):
+        extract_and_save_embeddings(*args)
+    matrix = tmp_path / f"{encoder}_train_embeddings.npy"
+    assert not matrix.exists()
+    np.save(matrix, np.zeros((1, 5)))
+    pd.DataFrame({"image_id": ["image_1"]}).to_csv(tmp_path / f"{encoder}_train_image_ids.csv", index=False)
+    with pytest.raises(ValueError, match="Existing outputs failed validation"):
+        extract_and_save_embeddings(*args)
+
+
+def test_cached_split_preserves_measured_runtime(tmp_path):
+    make_test_images(tmp_path, ["image_1"])
+    args = (["image_1"], tmp_path, tmp_path, None, None, "cpu", fake_extract)
+    for split in ("train", "val"):
+        extract_and_save_embeddings("fake", split, *args, record_runtime=True)
+    path = tmp_path / "extraction_runtimes.csv"
+    before = path.read_bytes()
+    extract_and_save_embeddings("fake", "train", *args, record_runtime=True)
+    assert path.read_bytes() == before
+    assert pd.read_csv(path)["split"].tolist() == ["train", "val"]
