@@ -5,10 +5,9 @@ Changes to this file go through a PR like any other change. When an agent repeat
 
 ## What this project does
 
-We classify dermatoscope images of skin lesions (HAM10000, 7 diagnoses) and measure how unsure each model is about each image.
-We compare four models: a CNN trained from scratch, an ImageNet CNN (EfficientNetB0) that we fine-tune, and two frozen medical vision-language encoders (BiomedCLIP and MONET) with the same small Keras classifier on top. If MONET's text side doesn't work, a generic vision transformer replaces it.
-Doubt is measured mainly with seed ensembles and disagreement between models, with softmax confidence as the baseline. MC dropout on the two CNNs is a stretch goal. Every result is broken down by class.
-We test whether doubt points at real mistakes, and explain unsure cases with heatmaps and, where the encoder allows it, text concepts.
+We classify HAM10000 skin-lesion images into seven diagnoses using a scratch CNN, fine-tuned EfficientNetB0, and frozen BiomedCLIP and MONET image encoders with Keras heads.
+We test whether mutual information across seeds or across the four models flags errors within each class, using single-run softmax doubt as the baseline.
+Image-only explanations include Grad-CAM for the CNNs, occlusion maps, and nearest training images in embedding space. We check how much of each heatmap falls inside the lesion mask.
 The full plan and task list are in docs/plan.md.
 
 ## Folder layout
@@ -72,6 +71,7 @@ pytest                      # run all tests
 - Clear all notebook outputs before committing.
 - Never commit API keys, tokens or passwords.
 - Only change the files the issue asks for. If something else looks wrong, say so in the PR instead of fixing it.
+- Always load the split with `load_split()`; never regenerate it.
 - Always split train/validation by `lesion_id`. Never let the same lesion appear in two splits.
 - Never train or tune on the official ISIC 2018 test set. It is only used by the final evaluation script.
 - Do not use BatchNormalization in the classifier head (it changes behaviour when MC dropout calls the model with `training=True`).
