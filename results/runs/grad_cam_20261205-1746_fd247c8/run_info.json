@@ -1,0 +1,15 @@
+{
+  "model": "grad_cam",
+  "commit": "fd247c832e2c010f934472101be05b85bb621f68",
+  "split": "val",
+  "target_class": "predicted",
+  "models": {
+    "scratch_cnn": "/content/drive/MyDrive/ANN-project/results/models/scratch_cnn_seed0.keras",
+    "imagenet_cnn": "/content/drive/MyDrive/ANN-project/results/runs/imagenet_cnn_20261204-2025_2c763d9/models/imagenet_cnn_seed0.keras"
+  },
+  "layers": {
+    "scratch_cnn": "conv2d_4",
+    "imagenet_cnn": "top_conv"
+  },
+  "date": "2026-12-05T17:46:04+00:00"
+}
