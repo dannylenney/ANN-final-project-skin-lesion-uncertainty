@@ -84,7 +84,8 @@ def plot_grad_cam_examples(images, true_labels, model_outputs, path):
     (heatmaps at conv resolution, probs with one column per class in CLASSES order).
     """
     n_rows, n_cols = len(images), 1 + len(model_outputs)
-    fig, axes = plt.subplots(n_rows, n_cols, figsize=(3 * n_cols, 3 * n_rows), squeeze=False)
+    fig, axes = plt.subplots(n_rows, n_cols, figsize=(3 * n_cols, 3 * n_rows), squeeze=False,
+                             layout="constrained")  # keeps the suptitle clear of the first row
     for row, (image, label) in enumerate(zip(images, true_labels)):
         axes[row, 0].imshow(image)
         axes[row, 0].set_title(f"Image (true: {label})", fontsize=10)
@@ -97,7 +98,6 @@ def plot_grad_cam_examples(images, true_labels, model_outputs, path):
     for ax in axes.flat:
         ax.axis("off")
     fig.suptitle("Grad-CAM: where each CNN looked (red = most important). Green title = right, red = wrong.")
-    fig.tight_layout()
     fig.savefig(path, dpi=120)
     plt.close(fig)
     return path
