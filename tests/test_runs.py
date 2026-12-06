@@ -17,6 +17,18 @@ def test_make_run_dir_name_and_subfolders(tmp_path):
     assert sorted(p.name for p in run_dir.iterdir()) == sorted(RUN_SUBDIRS)
 
 
+def test_default_subfolders_unchanged(tmp_path):
+    # Notebooks 02 and 03 rely on this default layout.
+    assert RUN_SUBDIRS == ("predictions", "models", "histories", "figures")
+    run_dir = make_run_dir(tmp_path, "imagenet_cnn", SHA, now=NOW)
+    assert sorted(p.name for p in run_dir.iterdir()) == ["figures", "histories", "models", "predictions"]
+
+
+def test_custom_subfolders(tmp_path):
+    run_dir = make_run_dir(tmp_path, "grad_cam", SHA, now=NOW, subdirs=("heatmaps", "figures"))
+    assert sorted(p.name for p in run_dir.iterdir()) == ["figures", "heatmaps"]
+
+
 def test_make_run_dir_refuses_existing_folder(tmp_path):
     run_dir = make_run_dir(tmp_path, "scratch_cnn", SHA, now=NOW)
     (run_dir / "predictions" / "keep.csv").write_text("earlier run")

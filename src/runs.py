@@ -7,8 +7,11 @@ from pathlib import Path
 RUN_SUBDIRS = ("predictions", "models", "histories", "figures")
 
 
-def make_run_dir(results_root, model_name, commit_sha, now=None):
-    """Create <results_root>/runs/<model>_<YYYYMMDD-HHMM>_<short sha>/ with RUN_SUBDIRS inside.
+def make_run_dir(results_root, model_name, commit_sha, now=None, subdirs=RUN_SUBDIRS):
+    """Create <results_root>/runs/<model>_<YYYYMMDD-HHMM>_<short sha>/ with subdirs inside.
+
+    subdirs defaults to RUN_SUBDIRS (predictions, models, histories, figures), the
+    layout of the training notebooks; other runs (e.g. Grad-CAM) can pass their own.
 
     The time is UTC. Raises FileExistsError if the folder already exists, before
     anything is written, so an earlier run is never touched.
@@ -17,7 +20,7 @@ def make_run_dir(results_root, model_name, commit_sha, now=None):
     run_dir = Path(results_root) / "runs" / f"{model_name}_{stamp}_{commit_sha[:7]}"
     run_dir.parent.mkdir(parents=True, exist_ok=True)
     run_dir.mkdir()  # FileExistsError if this run folder exists already
-    for name in RUN_SUBDIRS:
+    for name in subdirs:
         (run_dir / name).mkdir()
     return run_dir
 
