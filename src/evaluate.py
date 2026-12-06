@@ -1,8 +1,5 @@
 """Evaluate doubt on validation predictions. Run with python -m src.evaluate."""
 
-import argparse
-from pathlib import Path
-
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -118,9 +115,6 @@ def save_results(table, curves, folder):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cnn-only", action="store_true", help="Preliminary two-CNN analysis")
-    args = parser.parse_args()
     root = REPO_ROOT / "results"
-    table, curves = evaluate(root / "predictions", MODELS[:2] if args.cnn_only else MODELS)
-    save_results(table, curves, root / "preliminary_cnn" if args.cnn_only else root)
+    table, curves = evaluate(root / "predictions", MODELS)
+    save_results(table, curves, root)
