@@ -101,3 +101,108 @@ def plot_grad_cam_examples(images, true_labels, model_outputs, path):
     fig.savefig(path, dpi=120)
     plt.close(fig)
     return path
+
+
+def _pair(value, name):
+    """Convert an integer or (height, width) pair to two positive integers."""
+    if isinstance(value, (int, np.integer)):
+        pair = (int(value), int(value))
+    else:
+        pair = tuple(value)
+    if len(pair) != 2 or any(not isinstance(x, (int, np.integer)) or x <= 0 for x in pair):
+        raise ValueError(f"{name} must be a positive integer or pair of positive integers")
+    return tuple(map(int, pair))
+
+
+def occlusion_map(predict_fn, image, patch, stride):
+    """Return a 0-1 occlusion map for the image's initially predicted class.
+
+    A grey patch is moved across the image. Each location is scored by how much
+    the initially predicted class probability drops when that patch is hidden.
+    Overlapping patch scores are averaged. The result has shape (height, width).
+    predict_fn must accept a batch of images and return (batch, classes) probabilities.
+    """
+    image = np.asarray(image, dtype=np.float32)
+    if image.ndim != 3 or image.shape[-1] != 3:
+        raise ValueError("image must have shape (height, width, 3)")
+    if not np.isfinite(image).all():
+        raise ValueError("image contains non-finite values")
+
+    patch_h, patch_w = _pair(patch, "patch")
+    stride_h, stride_w = _pair(stride, "stride")
+    height, width = image.shape[:2]
+    if patch_h > height or patch_w > width:
+        raise ValueError("patch cannot be larger than the image")
+
+    baseline = np.asarray(predict_fn(image[None]), dtype=np.float32)
+    if baseline.ndim != 2 or baseline.shape[0] != 1 or baseline.shape[1] < 2:
+        raise ValueError("predict_fn must return probabilities with shape (batch, classes)")
+    if not np.isfinite(baseline).all():
+        raise ValueError("predict_fn returned non-finite probabilities")
+
+    target_class = int(np.argmax(baseline[0]))
+    baseline_score = float(baseline[0, target_class])
+
+    def positions(length, patch_length, step):
+        starts = list(range(0, length - patch_length + 1, step))
+        final = length - patch_length
+        if starts[-1] != final:
+            starts.append(final)
+        return starts
+
+    locations = [
+        (y, x)
+        for y in positions(height, patch_h, stride_h)
+        for x in positions(width, patch_w, stride_w)
+    ]
+
+    masked_images = np.repeat(image[None], len(locations), axis=0)
+    for i, (y, x) in enumerate(locations):
+        masked_images[i, y:y + patch_h, x:x + patch_w] = 0.5
+
+    masked_probs = np.asarray(predict_fn(masked_images), dtype=np.float32)
+    if masked_probs.shape != (len(locations), baseline.shape[1]):
+        raise ValueError("predict_fn returned an unexpected probability shape")
+    if not np.isfinite(masked_probs).all():
+        raise ValueError("predict_fn returned non-finite probabilities")
+
+    score_drops = np.maximum(0, baseline_score - masked_probs[:, target_class])
+    heatmap = np.zeros((height, width), dtype=np.float32)
+    counts = np.zeros((height, width), dtype=np.float32)
+
+    for (y, x), drop in zip(locations, score_drops):
+        heatmap[y:y + patch_h, x:x + patch_w] += drop
+        counts[y:y + patch_h, x:x + patch_w] += 1
+
+    heatmap = np.divide(heatmap, counts, out=np.zeros_like(heatmap), where=counts > 0)
+    peak = float(heatmap.max())
+    if peak > 0:
+        heatmap /= peak
+    return heatmap
+
+
+def nearest_neighbors(embeddings, query, k=5):
+    """Return (indices, cosine_similarities) for the k closest training embeddings."""
+    embeddings = np.asarray(embeddings, dtype=np.float32)
+    query = np.asarray(query, dtype=np.float32)
+
+    if embeddings.ndim != 2 or embeddings.shape[0] == 0:
+        raise ValueError("embeddings must be a non-empty 2D array")
+    if query.ndim != 1 or query.shape[0] != embeddings.shape[1]:
+        raise ValueError("query must be a 1D vector matching the embedding width")
+    if not np.isfinite(embeddings).all() or not np.isfinite(query).all():
+        raise ValueError("embeddings and query must contain only finite values")
+    if not isinstance(k, (int, np.integer)) or not 1 <= k <= len(embeddings):
+        raise ValueError("k must be between 1 and the number of embeddings")
+
+    norms = np.linalg.norm(embeddings, axis=1)
+    query_norm = np.linalg.norm(query)
+    denominator = norms * query_norm
+    similarities = np.divide(
+        embeddings @ query,
+        denominator,
+        out=np.zeros(len(embeddings), dtype=np.float32),
+        where=denominator > 0,
+    )
+    indices = np.argsort(-similarities, kind="stable")[:k]
+    return indices, similarities[indices]
