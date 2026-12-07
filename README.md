@@ -13,7 +13,7 @@ We train four classifiers on seven skin-lesion diagnoses, three seeds each: a CN
 - **H2:** within each class, mutual information across seeds or across models flags mistakes better than softmax doubt.
 - **H3:** for correct, confident predictions, more of the heatmap falls inside the lesion than for wrong or unsure ones.
 
-The full plan is in [docs/plan.md](docs/plan.md).
+The full plan is in [docs/plan.md](docs/plan.md). For a non-technical summary, read the [blog post](docs/blog.md).
 
 ## Data
 
