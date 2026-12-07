@@ -15,6 +15,22 @@ We train four classifiers on seven skin-lesion diagnoses, three seeds each: a CN
 
 The full plan is in [docs/plan.md](docs/plan.md). For a non-technical summary, read the [blog post](docs/blog.md).
 
+
+## Follow one image through the code
+
+| Step | What happens | Where to read |
+|---|---|---|
+| Choose the images | Join diagnosis labels to the committed split by image ID. Every photo of a lesion goes into the same split. | [Data loader](src/data.py) · [Split CSV](results/splits/train_val_split.csv) |
+| Learn the classifier | The CNNs learn from pixels. BiomedCLIP and MONET turn images into vectors called embeddings. A small Keras classifier learns to turn each vector into seven diagnosis probabilities. | [CNNs](src/cnn_models.py) · [Embedding extraction](src/embedding_pipeline.py) · [Keras heads](src/heads.py) · [Training loop](src/training.py) |
+| Save the prediction | Each seed writes one row per image with its ID, true label, and seven probabilities. These files connect the training notebooks to the evaluation code. | [Prediction CSVs](results/predictions/) |
+| Check whether doubt helps | Compute doubt from the saved probabilities and measure whether it ranks mistakes above correct predictions. Referral curves show accuracy among the images left after setting aside the most doubtful ones. | [Doubt scores](src/doubt.py) · [Validation evaluation](src/evaluate.py) |
+| Explain the prediction | Grad-CAM highlights regions that support the CNN's predicted class. The lesion mask lets us measure how much of that heat falls inside the lesion. | [Grad-CAM](src/explain.py) · [Example figure](figures/grad_cam_examples.png) |
+| Report the final test | Check the saved models on validation before scoring the official test set, then save the predictions and metrics for review. | [Final evaluator](src/final_test.py) · [Test results](results/final_test/) |
+
+For example, MONET seed 0 gave image `ISIC_0024313` a top probability of **0.665** for a nevus (`nv`). Its label is melanoma (`mel`), so the prediction is wrong and its softmax doubt is **1 − 0.665 ≈ 0.335**. Seeds 1 and 2 also picked nevus, so seed vote disagreement is zero. That shows how several runs can agree on a mistake. [MONET validation predictions](results/predictions/monet_seed0_val.csv)
+
+The [notebooks](notebooks/) show which code runs in each experiment. The [tests](tests/) use small inputs to check the reusable functions. Raw data, embeddings, model checkpoints, and full heatmap arrays are stored outside Git. The repository has the prediction tables, run records, and [figures](figures/README.md).
+
 ## Data
 
 We use [HAM10000](https://doi.org/10.7910/DVN/DBW86T) (10,015 dermatoscope images, 7 diagnoses) from the [ISIC 2018 Challenge, Task 3](https://challenge.isic-archive.com/data/#2018). The official ISIC 2018 Task 3 test set (1,512 images) was used once, for the final evaluation.
@@ -58,7 +74,7 @@ pip install -r requirements.txt
 pytest
 ```
 
-`requirements.txt` covers everything except the two image encoders. For the encoders, also install `requirements-biomedclip.txt` (BiomedCLIP, open_clip) or `requirements-monet.txt` (MONET, transformers). PyTorch is only used to turn images into embeddings. See [SMOKE_TEST.md](SMOKE_TEST.md) for a one-image check of the BiomedCLIP encoder.
+`requirements.txt` covers everything except the two image encoders. For the encoders, also install `requirements-biomedclip.txt` (BiomedCLIP, open_clip) or `requirements-monet.txt` (MONET, transformers). PyTorch is only used to turn images into embeddings. The MONET and BiomedCLIP text helpers are unused by the current experiments. See [the encoder smoke test](docs/SMOKE_TEST.md) for a one-image check of the BiomedCLIP encoder.
 
 `src/data.py` finds the data folder from its `data_dir` argument, then the `DATA_DIR` environment variable, then `data/raw`.
 
@@ -78,7 +94,7 @@ Embeddings, trained models and heatmaps stay in the shared Drive folder `MyDrive
 
 ## How to run
 
-Run the notebooks in order. Each one says at the top what it needs and what it writes.
+Start with the notebooks for the model or result you need. The CNN notebooks use the images directly. Run embedding extraction before training the BiomedCLIP and MONET heads. Once predictions are saved, the validation analysis can run without training again. The official test run is complete. Its archived predictions and tables are available for review.
 
 | Notebook | What it does | Runs on | Writes |
 |---|---|---|---|
@@ -96,7 +112,7 @@ The prediction files and training histories that the results use are committed i
 
 ## Results
 
-Validation numbers come from the 2,004 validation images. Test numbers come from the 1,512 official test images, scored once after all choices were fixed. Each number is the mean ± sample standard deviation over 3 seeds.
+Validation numbers come from the 2,004 validation images. Test numbers come from the 1,512 official test images, scored once after all choices were fixed. The H1 table reports means ± sample standard deviations across three seeds. Balanced accuracy averages recall equally over all seven diagnoses. Melanoma recall is the fraction of true melanoma images classified as melanoma.
 
 ### H1: which model classifies best
 
@@ -187,26 +203,6 @@ All figures are in [figures/](figures/).
 - **Epoch cap.** 3 of the 6 CNN runs stopped at the epoch cap instead of by early stopping: scratch CNN seed 0 (50 of 50 epochs) and EfficientNet seeds 0 and 1 (40 of 40 stage 2 epochs). They might have improved with more epochs. Source: `results/histories/`.
 - **Occlusion on a cropped image.** For BiomedCLIP and MONET, the occlusion maps explain the prediction on the 224x224 center crop, but the committed predictions came from embeddings of the full image. On the 21 gallery images, the cropped-image prediction matches the committed seed-0 prediction for 95% with BiomedCLIP and 76% with MONET, so MONET's maps in particular may explain a different answer.
 - **Test check tolerance.** Before scoring the test set, each model had to reproduce its validation probabilities. On the laptop CPU, the EfficientNet checkpoints differed by up to 0.00077, so the tolerance was widened from 1e-4 (absolute and relative) to an absolute 1e-3. This was done on validation only, before any test scoring (see #21 and [results/final_test/README.md](results/final_test/README.md)).
-
-## Repository layout
-
-```
-data/            raw data (not in git, see Data)
-embeddings/      saved encoder outputs (not in git, on Drive)
-src/             all reusable code: data, models, training, doubt scores, evaluation, explanations
-notebooks/       notebooks 00 to 08 that call code in src/
-tests/           pytest tests for src/
-figures/         all figures, make_figures.py and a README with the code behind each
-results/
-  splits/        the committed train/validation split
-  predictions/   per-image validation probabilities, <model>_seed<k>_val.csv
-  histories/     training histories of the CNNs
-  final_test/    official test-set results
-  final_test_preflight/  CPU check of every model before the test run
-  runs/          run_info.json of Colab runs
-docs/            project plan and blog post
-presentation/    final presentation slides
-```
 
 ## How we worked and used AI
 
