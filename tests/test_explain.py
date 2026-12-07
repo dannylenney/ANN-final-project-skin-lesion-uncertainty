@@ -169,3 +169,51 @@ def test_h3_figure_plots_the_committed_csv(tmp_path):
         assert values.loc[row.model, row.group] == row.mean_share * 100
     assert values.round(1).loc["scratch_cnn"].tolist() == [70.8, 58.3, 54.2]
     assert values.round(1).loc["imagenet_cnn"].tolist() == [40.1, 50.6, 46.9]
+
+
+def test_occlusion_map_shape_and_range():
+    from src.explain import occlusion_map
+
+    def predict(images):
+        scores = images[:, :16, :16].mean(axis=(1, 2, 3))
+        return np.stack([scores, 1 - scores], axis=1)
+
+    image = np.ones((32, 32, 3), dtype=np.float32)
+    heatmap = occlusion_map(predict, image, patch=8, stride=4)
+
+    assert heatmap.shape == (32, 32)
+    assert np.isfinite(heatmap).all()
+    assert heatmap.min() >= 0 and heatmap.max() <= 1
+    assert heatmap[:16, :16].mean() > heatmap[16:, 16:].mean()
+
+
+def test_occlusion_map_detects_important_region():
+    from src.explain import occlusion_map
+
+    def predict(images):
+        score = images[:, :16, :16].mean(axis=(1, 2, 3))
+        return np.stack([score, 1 - score], axis=1)
+
+    image = np.ones((32, 32, 3), dtype=np.float32)
+    heatmap = occlusion_map(predict, image, patch=16, stride=8)
+
+    assert heatmap[:16, :16].mean() > 0
+    assert heatmap[:16, :16].mean() > heatmap[16:, 16:].mean()
+
+
+def test_nearest_neighbors_cosine_order():
+    from src.explain import nearest_neighbors
+
+    embeddings = np.array([
+        [1, 0],
+        [0.8, 0.2],
+        [0, 1],
+        [-1, 0],
+    ], dtype=np.float32)
+
+    indices, similarities = nearest_neighbors(embeddings, np.array([1, 0]), k=2)
+
+    np.testing.assert_array_equal(indices, [0, 1])
+    assert similarities[0] == pytest.approx(1.0)
+    assert similarities[1] > 0.9
+    assert np.all(similarities <= 1) and np.all(similarities >= -1)

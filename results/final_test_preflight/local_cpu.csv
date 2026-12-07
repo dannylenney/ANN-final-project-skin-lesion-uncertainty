@@ -1,0 +1,13 @@
+model,seed,changed,max_abs_difference,passed
+scratch_cnn,0,0,7.206422e-05,True
+scratch_cnn,1,0,2.064235e-05,True
+scratch_cnn,2,0,3.468921e-05,True
+imagenet_cnn,0,0,0.0006150561,False
+imagenet_cnn,1,0,0.0007722951,False
+imagenet_cnn,2,0,0.0003886369,False
+biomedclip,0,0,9.875959e-07,True
+biomedclip,1,0,8.875748e-07,True
+biomedclip,2,0,6.509882e-07,True
+monet,0,0,6.51905e-07,True
+monet,1,0,1.246991e-06,True
+monet,2,0,1.295068e-06,True
