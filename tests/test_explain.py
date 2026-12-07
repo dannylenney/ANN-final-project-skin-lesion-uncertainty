@@ -110,3 +110,45 @@ def test_mask_center_crop():
     image[:, :3] = 255
     mask = align_mask(Image.fromarray(image))
     assert mask[:, :112].all() and not mask[:, 112:].any()
+
+
+def test_occlusion_groups_use_matching_validation_predictions(tmp_path, monkeypatch):
+    import io
+    import json
+    from zipfile import ZipFile
+    import pandas as pd
+    from PIL import Image
+    from src import lesion_overlap as h3
+
+    models = ("scratch_cnn", "imagenet_cnn", "biomedclip", "monet")
+    ids = ["a", "b", "c"]
+    split = pd.DataFrame({"image_id": ids, "split": "val"})
+    monkeypatch.setattr(h3, "load_split", lambda: split)
+    monkeypatch.setattr(h3, "REPO_ROOT", tmp_path)
+    manifest = split[["image_id"]].assign(label=h3.CLASSES[0])
+    manifest.to_csv(tmp_path / "val_image_ids.csv", index=False)
+    pred_dir = tmp_path / "results/predictions"
+    pred_dir.mkdir(parents=True)
+    mask = Image.fromarray(np.full((4, 6), 255, dtype=np.uint8))
+    png = io.BytesIO()
+    mask.save(png, format="PNG")
+    with ZipFile(tmp_path / "masks.zip", "w") as archive:
+        for i in ids:
+            archive.writestr(f"HAM10000_segmentations_lesion_tschandl/{i}_segmentation.png", png.getvalue())
+    for model in models:
+        probs = np.zeros((3, len(h3.CLASSES)))
+        probs[:, :2] = [[.99, .01], [.49, .51], [.55, .45]]
+        pred = manifest.join(pd.DataFrame(probs, columns=[f"p_{c}" for c in h3.CLASSES]))
+        pred.iloc[::-1].to_csv(pred_dir / f"{model}_seed0_val.csv", index=False)
+        if model in models[:2]:
+            np.save(tmp_path / f"{model}_seed0_val_gradcam.npy", np.ones((3, 2, 2)))
+        folder = tmp_path / "maps" / model
+        folder.mkdir(parents=True)
+        for i in ("a", "b"):
+            np.save(folder / f"{i}.npy", np.full((224, 224), float(i == "a")))
+    (tmp_path / "status.json").write_text(json.dumps({"completed": {m: ["b", "a"] for m in models}}))
+    h3.analyze(tmp_path / "masks.zip", tmp_path, tmp_path, tmp_path, pred_dir)
+    table = pd.read_csv(tmp_path / "heatmap_in_lesion.csv").query('method == "Occlusion"')
+    assert len(table) == 12 and (table.n == 1).all()
+    assert (table.query('group == "correct + confident"').mean_share == 1).all()
+    assert (table.query('group != "correct + confident"').defined == 0).all()

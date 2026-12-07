@@ -1,6 +1,7 @@
 """Measure validation heatmap mass within the annotated lesion (#38)."""
 
 import argparse
+import json
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -22,42 +23,67 @@ def align_mask(image):
     return np.asarray(crop.resize((224, 224), Image.Resampling.NEAREST)) > 0
 
 
-def analyze(mask_zip, gradcam_dir, output):
+def prediction_groups(path, manifest):
+    pred = pd.read_csv(path).set_index("image_id")
+    if not pred.index.is_unique or set(pred.index) != set(manifest.index):
+        raise ValueError(f"{path}: expected one prediction per validation image")
+    pred = pred.loc[manifest.index]
+    if not pred.label.equals(manifest.label):
+        raise ValueError(f"{path}: labels differ from heatmap manifest")
+    probs = pred[[f"p_{c}" for c in CLASSES]].to_numpy()
+    if not (np.isfinite(probs).all() and (probs >= 0).all() and np.allclose(probs.sum(1), 1)):
+        raise ValueError(f"{path}: invalid probabilities")
+    confidence = pd.Series(probs.max(axis=1), index=pred.index)
+    correct = np.array(CLASSES)[probs.argmax(axis=1)] == pred.label
+    return {"correct + confident": correct & (confidence >= confidence.quantile(.8)),
+            "wrong": ~correct, "unsure": confidence <= confidence.quantile(.2)}
+
+
+def summarize(archive, model, method, samples, groups):
+    observations = []
+    for image_id, heat in samples:
+        if heat.ndim != 2 or not np.isfinite(heat).all() or heat.min() < 0 or heat.max() > 1:
+            raise ValueError(f"{model}/{image_id}: invalid heatmap")
+        with archive.open(f"HAM10000_segmentations_lesion_tschandl/{image_id}_segmentation.png") as f:
+            with Image.open(f) as image:
+                mask = align_mask(image)
+        aligned = upsample_heatmap(heat) if method == "Grad-CAM" else heat
+        observations.append((image_id, share_inside_mask(aligned, mask), mask.mean()))
+    data = pd.DataFrame(observations, columns=["image_id", "share", "area"]).set_index("image_id")
+    for group, selector in groups.items():
+        subset = data.loc[selector.loc[data.index]]
+        yield dict(model=model, method=method, group=group, n=len(subset), defined=subset.share.count(),
+                   mean_share=subset.share.mean(), mean_mask_area=subset.area.mean())
+
+
+def analyze(mask_zip, gradcam_dir, output, occlusion_run=None, occlusion_predictions=None):
     val = load_split().query("split == 'val'").image_id
-    manifest = pd.read_csv(gradcam_dir / "val_image_ids.csv").set_index("image_id", verify_integrity=True)
-    if set(manifest.index) != set(val):
+    manifest = pd.read_csv(gradcam_dir / "val_image_ids.csv").set_index("image_id")
+    if not manifest.index.is_unique or set(manifest.index) != set(val):
         raise ValueError("Heatmap manifest differs from validation split")
     rows = []
     with ZipFile(mask_zip) as archive:
         for model in ("scratch_cnn", "imagenet_cnn"):
-            pred = pd.read_csv(REPO_ROOT / f"results/predictions/{model}_seed0_val.csv")
-            pred = pred.set_index("image_id", verify_integrity=True).loc[manifest.index]
-            if not pred.label.equals(manifest.label):
-                raise ValueError("Labels differ between manifest and predictions")
-            probs = pred[[f"p_{c}" for c in CLASSES]].to_numpy()
-            confidence = probs.max(axis=1)
-            correct = np.array(CLASSES)[probs.argmax(axis=1)] == pred.label.to_numpy()
+            groups = prediction_groups(REPO_ROOT / f"results/predictions/{model}_seed0_val.csv", manifest)
             maps = np.load(gradcam_dir / f"{model}_seed0_val_gradcam.npy", allow_pickle=False)
-            if maps.ndim != 3 or len(maps) != len(manifest) or not np.isfinite(maps).all() or maps.min()<0 or maps.max()>1:
+            if maps.ndim != 3 or len(maps) != len(manifest):
                 raise ValueError("Invalid Grad-CAM stack")
-            shares, areas = [], []
-            for image_id, heat in zip(manifest.index, maps):
-                with archive.open(f"HAM10000_segmentations_lesion_tschandl/{image_id}_segmentation.png") as f:
-                    with Image.open(f) as image:
-                        mask = align_mask(image)
-                shares.append(share_inside_mask(upsample_heatmap(heat), mask))
-                areas.append(mask.mean())
-            for group, selected in [("correct + confident", correct & (confidence >= np.quantile(confidence, .8))),
-                                    ("wrong", ~correct), ("unsure", confidence <= np.quantile(confidence, .2))]:
-                values = np.asarray(shares)[selected]
-                rows.append(dict(model=model, method="Grad-CAM", group=group, n=len(values),
-                                 defined=np.isfinite(values).sum(), mean_share=np.nanmean(values),
-                                 mean_mask_area=np.mean(np.asarray(areas)[selected])))
+            rows.extend(summarize(archive, model, "Grad-CAM", zip(manifest.index, maps), groups))
+        if occlusion_run is not None:
+            completed = json.loads((occlusion_run / "status.json").read_text())["completed"]
+            for model in ("scratch_cnn", "imagenet_cnn", "biomedclip", "monet"):
+                ids = pd.Index(completed[model])
+                if ids.empty or not ids.is_unique or not ids.isin(val).all():
+                    raise ValueError(f"{model}: expected unique validation IDs")
+                groups = prediction_groups(occlusion_predictions / f"{model}_seed0_val.csv", manifest)
+                folder = occlusion_run / "maps" / model
+                samples = ((i, np.load(folder / f"{i}.npy", allow_pickle=False)) for i in ids)
+                rows.extend(summarize(archive, model, "Occlusion", samples, groups))
     table = pd.DataFrame(rows)
     output.mkdir(parents=True, exist_ok=True)
     table.to_csv(output / "heatmap_in_lesion.csv", index=False)
-    ax = table.pivot(index="model", columns="group", values="mean_share").plot.bar(rot=0, ylim=(0, 1))
-    ax.set(xlabel="", ylabel="Mean fraction of Grad-CAM mass inside lesion")
+    ax = table.pivot(index=["method", "model"], columns="group", values="mean_share").plot.bar(rot=25, ylim=(0, 1))
+    ax.set(xlabel="", ylabel="Mean fraction of heatmap mass inside lesion")
     (output / "figures").mkdir(exist_ok=True)
     ax.figure.tight_layout()
     ax.figure.savefig(output / "figures/heatmap_in_lesion.png")
@@ -68,5 +94,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mask_zip", type=Path)
     parser.add_argument("gradcam_dir", type=Path)
+    parser.add_argument("--occlusion-run", type=Path, help="Run with maps on the centered 224-pixel crop")
+    parser.add_argument("--occlusion-predictions", type=Path, help="Validation CSVs from the generating checkpoints")
     args = parser.parse_args()
-    analyze(args.mask_zip, args.gradcam_dir, REPO_ROOT / "results")
+    if bool(args.occlusion_run) != bool(args.occlusion_predictions):
+        parser.error("Supply both occlusion inputs together")
+    analyze(args.mask_zip, args.gradcam_dir, REPO_ROOT / "results",
+            args.occlusion_run, args.occlusion_predictions)
