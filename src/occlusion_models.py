@@ -69,3 +69,23 @@ def make_predictors(heads, biomedclip=None, monet=None):
         predictors["monet"] = predict_monet
 
     return predictors
+
+
+def check_completed(status, selected_ids, model_names):
+    """Check status.json against the fixed sample; return {model: number of completed IDs}.
+
+    A model's completed IDs may be any subset of selected_ids (a run that stopped early
+    resumes from there). Raises ValueError if an ID is outside the sample or listed twice.
+    """
+    selected = set(selected_ids)
+    done = {}
+    for model in model_names:
+        completed = status["completed"].get(model, [])
+        outside = sorted(set(completed) - selected)
+        if outside:
+            raise ValueError(f"{model}: {len(outside)} completed IDs are not in the sample, e.g. {outside[:3]}; "
+                             "check OUTPUT_DIR")
+        if len(completed) != len(set(completed)):
+            raise ValueError(f"{model}: status.json lists an ID twice")
+        done[model] = len(completed)
+    return done
