@@ -205,6 +205,7 @@ results/
   final_test_preflight/  CPU check of every model before the test run
   runs/          run_info.json of Colab runs
 docs/            project plan and blog post
+presentation/    final presentation slides
 ```
 
 ## How we worked and used AI
@@ -221,6 +222,10 @@ Each of us recorded the AI tools we used in commits (`Co-authored-by` lines) and
 - **Ofri:** ChatGPT (GPT-6). Every one of her PRs with a filled-in AI section names it: #4 ("ChatGPT with GPT-6."), #31 ("OpenAI ChatGPT (GPT-6), used for AI-assisted implementation and debugging."), #39 ("ChatGPT (GPT-6)", for implementation guidance, debugging, code review and notebook cleanup), #44 ("ChatGPT with GPT-6 (assisted with implementation, debugging, and testing)."), #48 ("ChatGPT with GPT-6") and #58 ("ChatGPT with GPT-6 (reasoning and writing assistance)."). Her closed PRs #43 and #52 say the same. Commits 20dd914 and 2aeab19 carry `Co-authored-by: GPT-6`.
 
 Many of Ofri's commits were uploaded from Colab or the GitHub web editor, which don't add a Co-authored-by line, so for those the AI disclosure is in the pull request instead.
+
+## Presentation
+
+The slides from our final presentation: [presentation/ANN_Final_Presentation.pdf](presentation/ANN_Final_Presentation.pdf).
 
 ## Team
 
