@@ -95,3 +95,18 @@ def test_plot_grad_cam_examples_writes_png(tmp_path):
     outputs = {"Model A": (np.random.default_rng(3).random((2, 4, 4)), np.eye(7)[[4, 5]])}
     path = plot_grad_cam_examples(images, ["mel", "nv"], outputs, tmp_path / "examples.png")
     assert path.exists() and path.stat().st_size > 0
+
+
+def test_share_inside_mask_known_mass():
+    from src.explain import share_inside_mask
+    assert share_inside_mask([[1, 2], [3, 4]], [[1, 0], [1, 0]]) == 0.4
+    assert np.isnan(share_inside_mask([[0]], [[1]]))
+
+
+def test_mask_center_crop():
+    from PIL import Image
+    from src.lesion_overlap import align_mask
+    image = np.zeros((4, 6), dtype=np.uint8)
+    image[:, :3] = 255
+    mask = align_mask(Image.fromarray(image))
+    assert mask[:, :112].all() and not mask[:, 112:].any()
