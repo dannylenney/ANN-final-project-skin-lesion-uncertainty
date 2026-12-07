@@ -16,13 +16,13 @@ This is a research experiment, not a diagnostic system. Our goal is to understan
 
 We used HAM10000, a publicly available collection of 10,015 dermatoscopic images covering seven categories of skin lesions. Dermatoscopic images are close-up photographs taken using a specialized device that makes structures in the skin easier to see.
 
-The seven categories include melanoma, melanocytic nevi (commonly called moles), basal cell carcinoma, and four other types of lesions. The dataset is notably imbalanced: nevi account for 67.0% of the training images, while some of the other categories are much less common.
+The seven categories include melanoma, melanocytic nevi (commonly called moles), basal cell carcinoma, and four other types of lesions. The dataset is notably imbalanced: nevi account for 66.9% of the training images, while some of the other categories are much less common.
 
 We divided the training data into a training set and a validation set, keeping images of the same lesion together. We used the validation set to compare models and investigate uncertainty. We then evaluated the final models once on the separate official ISIC 2018 test set, containing 1,512 images.
 
-HAM10000 is useful for research, but it does not represent every patient or every clinical setting. The images came from two clinical sources and mostly represent fair skin. In addition, only about half of the image labels were confirmed through histopathology, a process in which tissue is examined under a microscope.
+HAM10000 is useful for research, but it does not represent every patient or every clinical setting. The images came from two clinical sources and mostly represent fair skin.
 
-These details matter: a model trained on this dataset may not work equally well on people with different skin tones, images taken with different equipment, or data collected in other settings. In addition, only about half of the image labels were confirmed through histopathology: 5,340 images, or 53.3%. The remaining labels were established through other methods, including follow-up examinations and expert consensus.
+These details matter: a model trained on this dataset may not work equally well on people with different skin tones, images taken with different equipment, or data collected in other settings. In addition, only about half of the image labels were confirmed through histopathology, a process in which tissue is examined under a microscope: 5,340 images, or 53.3%. The remaining labels were established through other methods, including follow-up examinations and expert consensus.
 
 ## Four ways to teach a computer to recognize lesions
 
@@ -82,9 +82,9 @@ Overall scores can hide individual failures. We therefore created a gallery of v
 
 The gallery lets us compare the actual images with the models' predicted categories and visual explanations. It also helps show that uncertainty does not always mean the same thing: a model can be unsure and correct, or confident and wrong.
 
-[Unsure-case gallery](../figures/unsure_gallery.png)
+![The three most doubtful validation images for each diagnosis](../figures/unsure_gallery.png)
 
-*The gallery figure will be included once the gallery pull request is merged and reviewed.*
+For 9 of these 21 images, the averaged prediction of all four models was wrong. All nine are dermatofibromas, melanomas, nevi or vascular lesions.
 
 ## Can we see what the models are paying attention to?
 
@@ -108,7 +108,7 @@ We also used occlusion maps. The idea is straightforward: cover a small square o
 
 If hiding a particular region lowers the model's confidence in its prediction, that region may have influenced the result. If hiding a region makes little difference, it may have contributed less.
 
-The maps did not always highlight the same regions across the four models. Some were nearly flat, meaning that hiding any tested square did not lower the model's top-class probability.
+The maps did not always highlight the same regions across the four models. Some MONET maps were completely flat, for example for the nevus in the gallery: hiding any tested square did not lower MONET's top-class probability at all.
 
 There is an important limitation when interpreting the BiomedCLIP and MONET maps: the occlusion analysis used center-cropped images, while the committed predictions for those models were made using the full images. The maps may therefore explain a different prediction from the one reported in our main results.
 
