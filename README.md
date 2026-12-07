@@ -13,7 +13,7 @@ We train four classifiers on seven skin-lesion diagnoses, three seeds each: a CN
 - **H2:** within each class, mutual information across seeds or across models flags mistakes better than softmax doubt.
 - **H3:** for correct, confident predictions, more of the heatmap falls inside the lesion than for wrong or unsure ones.
 
-The full plan is in [docs/plan.md](docs/plan.md).
+The full plan is in [docs/plan.md](docs/plan.md). For a non-technical summary, read the [blog post](docs/blog.md).
 
 
 ## Follow one image through the code
@@ -104,8 +104,9 @@ Start with the notebooks for the model or result you need. The CNN notebooks use
 | [03_train_efficientnet](notebooks/03_train_efficientnet.ipynb) | Fine-tunes EfficientNetB0 in two stages, 3 seeds. | Colab GPU | The same, in its own Drive run folder |
 | [04_grad_cam](notebooks/04_grad_cam.ipynb) | Grad-CAM heatmaps for both seed-0 CNNs on all validation images. | Colab GPU | Heatmaps on Drive, `grad_cam_examples.png` |
 | [05_train_heads](notebooks/05_train_heads.ipynb) | Trains the Keras heads on the BiomedCLIP and MONET embeddings, 3 seeds each. | Colab | Predictions and models in a Drive run folder |
-| 06_occlusion_maps | Occlusion maps for all four models and nearest training images, on 150 validation images. Arrives with PR #48. | Colab | Maps and neighbor tables on Drive |
+| [06_occlusion_maps](notebooks/06_occlusion_maps.ipynb) | Occlusion maps for all four seed-0 models and the 5 nearest training images, on 150 random validation images. Reuses maps already on Drive. | Colab | Maps and neighbor tables in `results/occlusion_20261206/` on Drive |
 | [07_final_test](notebooks/07_final_test.ipynb) | Checks every model against its validation predictions, then scores the official test set once. | Laptop CPU | `results/final_test/` |
+| [08_unsure_gallery](notebooks/08_unsure_gallery.ipynb) | The most doubtful validation images per class, with Grad-CAM, occlusion maps and nearest training images. | Colab GPU | `figures/unsure_gallery*.png`, `results/unsure_gallery_neighbors.csv` |
 
 The prediction files and training histories that the results use are committed in `results/predictions/` and `results/histories/`. To remake the H2 tables and figures from them, run `python -m src.evaluate`. [figures/README.md](figures/README.md) lists the code behind every figure.
 
@@ -160,15 +161,36 @@ Sources: validation from [results/auroc_per_class.csv](results/auroc_per_class.c
 
 ### H3: do heatmaps fall inside the lesion
 
-TODO after #50.
+We measured how much of each Grad-CAM heatmap falls inside the lesion mask, for seed-0 predictions on the 2,004 validation images. "Correct + confident" are correct predictions in the top 20% of confidence, "unsure" are the bottom 20%, and "wrong" are all mistakes. Occlusion maps are not included.
+
+| Model | Correct + confident | Wrong | Unsure |
+|---|---:|---:|---:|
+| Scratch CNN | 70.8% | 58.3% | 54.2% |
+| EfficientNetB0 | 40.1% | 50.6% | 46.9% |
+
+**H3 is mixed.** The scratch CNN shows the expected pattern: more heat inside the lesion for correct, confident predictions. For EfficientNet the order is reversed. The lesions are also not the same size in each group (for the scratch CNN, the mask covers 37.8% of the image on average for correct + confident, against 32.8% for wrong and 30.7% for unsure), so part of the difference reflects lesion size.
+
+Sources: [results/heatmap_in_lesion.csv](results/heatmap_in_lesion.csv) and [results/lesion_overlap.md](results/lesion_overlap.md). Figure: [heatmap_in_lesion.png](figures/heatmap_in_lesion.png).
 
 ### Occlusion maps and nearest neighbors
 
-TODO after #48.
+Occlusion hides one 32x32 square of the image at a time with grey and measures how much the model's top-class probability drops. Each map is scaled to its own maximum, so a map that is flat everywhere means no square lowered the probability. Notebook 06 made maps for all four seed-0 models on 150 random validation images, and found the 5 nearest training images in each model's embedding space. A rerun in a fresh Colab session reused all 150 maps per model and rebuilt 750 neighbor rows per model (5 per image). The maps stay on Drive, in `results/occlusion_20261206/`.
+
+On the first of the 150 images (ISIC_0027284, comparison figure on Drive in `results/occlusion_20261206/figures/`), the scratch CNN's map is highest around the image border, EfficientNet's and BiomedCLIP's are on or near the lesion, and MONET's is flat. Some MONET maps on the gallery images are flat too (see below).
+
+For BiomedCLIP and MONET, the occlusion step feeds the encoder the 224x224 center crop, while the committed embeddings came from the full image (see Limitations). The scratch CNN and EfficientNet embeddings used for their neighbor tables have no committed code behind them, so we only report neighbors for BiomedCLIP and MONET below.
 
 ### Unsure cases
 
-TODO after #20.
+For each class we took the 3 validation images with the highest doubt, at most one photo per lesion. Doubt here is 1 minus the top probability of the prediction averaged over all 4 models x 3 seeds. The picks are in [results/unsure_gallery_selection.csv](results/unsure_gallery_selection.csv).
+
+![The most doubtful validation images per class](figures/unsure_gallery.png)
+
+- The averaged prediction is wrong for 9 of the 21 images, all in df, mel, nv and vasc. The akiec, bcc and bkl picks are right but still have doubt between 0.69 and 0.71.
+- 19 of the 21 have doubt above 0.65. Only the second and third vasc picks are lower (0.54 and 0.27), so few vasc images are really doubtful.
+- The wrong answers: melanomas called df or bcc, nevi called df, mel or bcc, dermatofibromas called mel or nv, and one vascular lesion called bcc.
+
+For the most doubtful image of each class, [Grad-CAM](figures/unsure_gallery_grad_cam.png) shows that the two CNNs mostly disagree: they predict the same class for 2 of the 7 images, and the scratch CNN predicts akiec for 5 of them. EfficientNet's heat often sits on the skin or the image corner instead of the lesion. In the [occlusion maps](figures/unsure_gallery_occlusion.png) the four models rarely point at the same area, and MONET's map is flat for the nevus. Among the 3 nearest training images in BiomedCLIP and MONET space, 11 of 42 share the image's true diagnosis and 20 of 42 are nevi. None of the neighbors of the df, mel and vasc images has the same diagnosis ([results/unsure_gallery_neighbors.csv](results/unsure_gallery_neighbors.csv)).
 
 All figures are in [figures/](figures/).
 
@@ -179,6 +201,7 @@ All figures are in [figures/](figures/).
 - **Class weights.** We trained with class weights so the rare classes count more. This shifts the predicted probabilities, so they are not calibrated chances.
 - **No test-time augmentation.** Doubt from test-time augmentation (#35) was cut for time.
 - **Epoch cap.** 3 of the 6 CNN runs stopped at the epoch cap instead of by early stopping: scratch CNN seed 0 (50 of 50 epochs) and EfficientNet seeds 0 and 1 (40 of 40 stage 2 epochs). They might have improved with more epochs. Source: `results/histories/`.
+- **Occlusion on a cropped image.** For BiomedCLIP and MONET, the occlusion maps explain the prediction on the 224x224 center crop, but the committed predictions came from embeddings of the full image. On the 21 gallery images, the cropped-image prediction matches the committed seed-0 prediction for 95% with BiomedCLIP and 76% with MONET, so MONET's maps in particular may explain a different answer.
 - **Test check tolerance.** Before scoring the test set, each model had to reproduce its validation probabilities. On the laptop CPU, the EfficientNet checkpoints differed by up to 0.00077, so the tolerance was widened from 1e-4 (absolute and relative) to an absolute 1e-3. This was done on validation only, before any test scoring (see #21 and [results/final_test/README.md](results/final_test/README.md)).
 
 ## How we worked and used AI
@@ -192,7 +215,13 @@ Each of us recorded the AI tools we used in commits (`Co-authored-by` lines) and
 
 - **Danny:** Claude Code with Claude Opus. Commits carry `Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>` (early ones `Co-authored-by: Claude <noreply@anthropic.com>`). PR #30: "Claude Code with Claude Opus 5.5."
 - **Jachin:** OpenAI Codex. Commits carry `Co-authored-by: Codex (GPT-6) <noreply@openai.com>`. PR #51: "Coding assistance from OpenAI Codex (GPT-6)." PR #33: "OpenAI Codex (GPT-6 and GPT-6.2 Sol)". PR #40: "OpenAI Codex (GPT-6.2 Astra)".
-- **Ofri:** ChatGPT. PR #44: "ChatGPT with GPT-6 (assisted with implementation, debugging, and testing)." PR #31: "OpenAI ChatGPT (GPT-6), used for AI-assisted implementation and debugging." Commit 20dd914 carries `Co-authored-by: GPT-6`.
+- **Ofri:** ChatGPT (GPT-6). Every one of her PRs with a filled-in AI section names it: #4 ("ChatGPT with GPT-6."), #31 ("OpenAI ChatGPT (GPT-6), used for AI-assisted implementation and debugging."), #39 ("ChatGPT (GPT-6)", for implementation guidance, debugging, code review and notebook cleanup), #44 ("ChatGPT with GPT-6 (assisted with implementation, debugging, and testing)."), #48 ("ChatGPT with GPT-6") and #58 ("ChatGPT with GPT-6 (reasoning and writing assistance)."). Her closed PRs #43 and #52 say the same. Commits 20dd914 and 2aeab19 carry `Co-authored-by: GPT-6`.
+
+Many of Ofri's commits were uploaded from Colab or the GitHub web editor, which don't add a Co-authored-by line, so for those the AI disclosure is in the pull request instead.
+
+## Presentation
+
+The slides from our final presentation: [presentation/ANN_Final_Presentation.pdf](presentation/ANN_Final_Presentation.pdf).
 
 ## Team
 

@@ -1,0 +1,7 @@
+model,method,group,n,defined,mean_share,mean_mask_area
+scratch_cnn,Grad-CAM,correct + confident,395,395,0.7082936484720536,0.37768190147894604
+scratch_cnn,Grad-CAM,wrong,706,706,0.5833927642596821,0.32811212746430013
+scratch_cnn,Grad-CAM,unsure,401,401,0.5423602023177084,0.3071135736869561
+imagenet_cnn,Grad-CAM,correct + confident,397,397,0.4012146814123241,0.33742546136842644
+imagenet_cnn,Grad-CAM,wrong,437,437,0.5060134688820207,0.3422122549677766
+imagenet_cnn,Grad-CAM,unsure,401,401,0.46921728592268047,0.3067479280911242

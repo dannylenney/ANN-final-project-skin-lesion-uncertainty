@@ -48,7 +48,11 @@ def referral_curve(doubt, labels, wrong, fractions, shuffles=200, seed=0):
     return pd.DataFrame({"referred_fraction": k / n, "ranked": retained(ranked), "random": random})
 
 
-def evaluate(prediction_dir, models):
+def load_stacks(prediction_dir, models):
+    """Read <model>_seed{0,1,2}_val.csv into {model: (seeds, images, classes)}.
+
+    Rows follow the committed validation split. Returns (stacks, labels, image_ids).
+    """
     ids = load_split().query("split == 'val'").image_id
     labels = None
     stacks = {}
@@ -65,8 +69,12 @@ def evaluate(prediction_dir, models):
             labels = df.label
             members.append(df[PROB_COLUMNS].to_numpy())
         stacks[model] = np.stack(members)
+    return stacks, labels.to_numpy(), ids.to_numpy()
 
-    return evaluate_stacks(stacks, labels.to_numpy())
+
+def evaluate(prediction_dir, models):
+    stacks, labels, _ = load_stacks(prediction_dir, models)
+    return evaluate_stacks(stacks, labels)
 
 
 def evaluate_stacks(stacks, labels, include_curves=True):
