@@ -11,6 +11,7 @@ from src.doubt import (cross_model_disagreement, ensemble_entropy, mutual_inform
 
 MODELS = ("scratch_cnn", "imagenet_cnn", "biomedclip", "monet")
 PROB_COLUMNS = [f"p_{c}" for c in CLASSES]
+FIGURES_DIR = REPO_ROOT / "figures"
 
 
 def error_detection_auroc(doubt, is_wrong):
@@ -100,12 +101,12 @@ def evaluate_stacks(stacks, labels, include_curves=True):
     return pd.DataFrame(rows), pd.concat(curves, ignore_index=True) if curves else pd.DataFrame()
 
 
-def save_results(table, curves, folder):
+def save_results(table, curves, folder, figure_dir=FIGURES_DIR):
     folder.mkdir(parents=True, exist_ok=True)
     table.to_csv(folder / "auroc_per_class.csv", index=False, na_rep="undefined")
     curves.to_csv(folder / "referral_curves.csv", index=False, na_rep="undefined")
-    figures = folder / "figures"
-    figures.mkdir(exist_ok=True)
+    figures = figure_dir
+    figures.mkdir(parents=True, exist_ok=True)
     models = table.model.unique()
     for metric in ("auroc_per_class", "referral_curves"):
         fig, axes = plt.subplots(len(models), 1, figsize=(10, 4 * len(models)), squeeze=False,
