@@ -9,26 +9,29 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from src.data import CLASSES, REPO_ROOT
+from src.data import CLASSES, REPO_ROOT, load_metadata
 from src.doubt import softmax_doubt
 from src.evaluate import MODELS, load_stacks
 
 SELECTION_CSV = REPO_ROOT / "results" / "unsure_gallery_selection.csv"
 
 
-def select_unsure(stacks, labels, image_ids, n=3):
-    """The n most doubtful images per true class, most doubtful first.
+def select_unsure(stacks, labels, image_ids, lesion_ids, n=3):
+    """The n most doubtful images per true class, most doubtful first, one per lesion.
+
+    HAM10000 has several photos of some lesions; only the most doubtful photo of each
+    lesion can be picked (lesion_ids: one per image, from load_metadata()).
 
     stacks: {model: (seeds, images, classes)} in CLASSES order. Returns one row per pick
     with image_id, label, rank (1 = most doubtful in its class), each model's
     seed-averaged prediction and top probability, the ensemble prediction and the doubt.
     """
-    labels, image_ids = np.asarray(labels), np.asarray(image_ids)
+    labels, image_ids, lesion_ids = np.asarray(labels), np.asarray(image_ids), np.asarray(lesion_ids)
     model_means = {model: stack.mean(axis=0) for model, stack in stacks.items()}
     ensemble = np.concatenate(list(stacks.values())).mean(axis=0)  # all models x seeds
     doubt = softmax_doubt(ensemble)
 
-    table = pd.DataFrame({"image_id": image_ids, "label": labels})
+    table = pd.DataFrame({"image_id": image_ids, "lesion_id": lesion_ids, "label": labels})
     for model, probs in model_means.items():
         table[f"{model}_pred"] = np.asarray(CLASSES)[probs.argmax(axis=1)]
         table[f"{model}_top_prob"] = probs.max(axis=1)
@@ -38,9 +41,10 @@ def select_unsure(stacks, labels, image_ids, n=3):
     picks = []
     for name in CLASSES:
         rows = np.flatnonzero(labels == name)
-        top = rows[np.argsort(-doubt[rows], kind="stable")[:n]]
-        picks.append(table.iloc[top].assign(rank=np.arange(1, len(top) + 1)))
-    columns = ["image_id", "label", "rank", *table.columns[2:]]
+        ranked = table.iloc[rows[np.argsort(-doubt[rows], kind="stable")]]
+        top = ranked.drop_duplicates("lesion_id").head(n)  # keeps each lesion's most doubtful photo
+        picks.append(top.assign(rank=np.arange(1, len(top) + 1)))
+    columns = ["image_id", "lesion_id", "label", "rank", *table.columns[3:]]
     return pd.concat(picks, ignore_index=True)[columns]
 
 
@@ -96,5 +100,6 @@ def plot_heatmap_rows(images, row_titles, maps_by_name, path, title=None):
 
 if __name__ == "__main__":
     stacks, labels, image_ids = load_stacks(REPO_ROOT / "results" / "predictions", MODELS)
-    select_unsure(stacks, labels, image_ids).to_csv(SELECTION_CSV, index=False)
+    lesion_ids = load_metadata().set_index("image_id").loc[image_ids, "lesion_id"]
+    select_unsure(stacks, labels, image_ids, lesion_ids).to_csv(SELECTION_CSV, index=False)
     print("Saved", SELECTION_CSV)
