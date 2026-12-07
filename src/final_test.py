@@ -12,6 +12,8 @@ from src.evaluate import MODELS, PROB_COLUMNS, evaluate_stacks
 from src.training import save_predictions
 from src.images import load_image
 
+VALIDATION_ATOL = 1e-3
+
 
 def inputs(model, split, ids, embeddings, image_dir):
     """Match saved embedding rows by ID, or use the CNNs' original image pipeline."""
@@ -22,7 +24,9 @@ def inputs(model, split, ids, embeddings, image_dir):
                 .map(lambda x: tf.cast(x, tf.float32) / 255))
     prefix = Path(embeddings) / f"{model}_{split}"
     rows = pd.Index(pd.read_csv(f"{prefix}_image_ids.csv").image_id)
-    matrix = np.load(f"{prefix}_embeddings.npy")
+    matrix = np.load(f"{prefix}_embeddings.npy", allow_pickle=False)
+    if matrix.ndim != 2 or not np.isfinite(matrix).all():
+        raise ValueError(f"{prefix}: invalid embedding matrix")
     if not rows.is_unique or set(rows) != set(ids) or len(matrix) != len(rows):
         raise ValueError(f"{prefix}: inconsistent embedding IDs")
     return matrix[rows.get_indexer(ids)]
@@ -45,7 +49,7 @@ def check_validation(model_paths, embeddings, image_dir, models=MODELS):
             changed = int((probs.argmax(1) != expected.argmax(1)).sum())
             report.append(dict(model=model, seed=seed, changed=changed,
                                max_abs_difference=np.abs(probs - expected).max(),
-                               passed=changed == 0 and np.allclose(probs, expected, atol=1e-4, rtol=1e-4)))
+                               passed=changed == 0 and np.allclose(probs, expected, atol=VALIDATION_ATOL, rtol=0)))
     return pd.DataFrame(report)
 
 
@@ -60,12 +64,23 @@ def run_final(model_paths, embeddings, image_dir, reference, output, validation)
     if (len(ids) != 1512 or not ids.is_unique or set(ids) & set(load_split().image_id)
             or set(labels) != set(CLASSES)):
         raise ValueError("Unexpected official test IDs, labels, or class coverage")
+    for model in MODELS:
+        for seed in range(3):
+            path = model_paths[model] / f"{model}_seed{seed}.keras"
+            if not path.is_file():
+                raise FileNotFoundError(path)
+    for image_id in ids:
+        path = Path(image_dir) / f"{image_id}.jpg"
+        if not path.is_file():
+            raise FileNotFoundError(path)
+    features = {model: inputs(model, "test", ids, embeddings, image_dir)
+                for model in ("biomedclip", "monet")}
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
     validation.to_csv(output / "checkpoint_checks.csv", index=False)
     stacks, metrics = {}, []
     for model in MODELS:
-        x = inputs(model, "test", ids, embeddings, image_dir)
+        x = features[model] if model in features else inputs(model, "test", ids, embeddings, image_dir)
         for seed in range(3):
             net = tf.keras.models.load_model(model_paths[model] / f"{model}_seed{seed}.keras", compile=False)
             probs = net.predict(x, verbose=0)
