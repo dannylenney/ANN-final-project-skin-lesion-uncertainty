@@ -97,8 +97,7 @@ def save_results(table, curves, folder, figure_dir=FIGURES_DIR):
     folder.mkdir(parents=True, exist_ok=True)
     table.to_csv(folder / "auroc_per_class.csv", index=False, na_rep="undefined")
     curves.to_csv(folder / "referral_curves.csv", index=False, na_rep="undefined")
-    figures = figure_dir
-    figures.mkdir(parents=True, exist_ok=True)
+    figure_dir.mkdir(parents=True, exist_ok=True)
     models = table.model.unique()
     for metric in ("auroc_per_class", "referral_curves"):
         fig, axes = plt.subplots(len(models), 1, figsize=(10, 4 * len(models)), squeeze=False,
@@ -116,7 +115,7 @@ def save_results(table, curves, folder, figure_dir=FIGURES_DIR):
                 ax.legend()
                 ax.set(xlabel="Fraction referred", ylabel="Retained balanced accuracy", ylim=(0, 1))
             ax.set_title(model)
-        fig.savefig(figures / f"{metric}.png")
+        fig.savefig(figure_dir / f"{metric}.png")
         plt.close(fig)
 
 

@@ -133,6 +133,6 @@ def split_report(df, split):
     merged = df[["image_id", "label"]].merge(split, on="image_id", validate="one_to_one")
     counts = pd.crosstab(merged["label"], merged["split"]).reindex(CLASSES, fill_value=0)
     shares = counts / counts.sum() * 100
-    report = counts.join(shares, rsuffix="_pct")
+    report = counts.join(shares.add_suffix("_pct"))
     largest_diff = (shares["train"] - shares["val"]).abs().max()
     return report, largest_diff

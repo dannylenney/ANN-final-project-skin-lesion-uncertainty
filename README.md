@@ -58,7 +58,7 @@ pip install -r requirements.txt
 pytest
 ```
 
-`requirements.txt` covers everything except the two image encoders. For the encoders, also install `requirements-biomedclip.txt` (BiomedCLIP, open_clip) or `requirements-monet.txt` (MONET, transformers). PyTorch is only used to turn images into embeddings. See [SMOKE_TEST.md](SMOKE_TEST.md) for a one-image check of the BiomedCLIP encoder.
+`requirements.txt` covers everything except the two image encoders. For the encoders, also install `requirements-biomedclip.txt` (BiomedCLIP, open_clip) or `requirements-monet.txt` (MONET, transformers). PyTorch is only used to turn images into embeddings. The MONET and BiomedCLIP text helpers are unused by the current experiments. See [the encoder smoke test](docs/SMOKE_TEST.md) for a one-image check of the BiomedCLIP encoder.
 
 `src/data.py` finds the data folder from its `data_dir` argument, then the `DATA_DIR` environment variable, then `data/raw`.
 
