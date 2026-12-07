@@ -103,6 +103,20 @@ def plot_grad_cam_examples(images, true_labels, model_outputs, path):
     return path
 
 
+def share_inside_mask(heatmap, mask):
+    """Fraction of nonnegative heatmap mass inside an aligned binary lesion mask."""
+    heatmap = np.asarray(heatmap, dtype=float)
+    mask = np.asarray(mask)
+    if heatmap.ndim != 2 or heatmap.shape != mask.shape or heatmap.size == 0:
+        raise ValueError("Expected matching, nonempty 2D arrays")
+    if not np.isfinite(heatmap).all() or (heatmap < 0).any():
+        raise ValueError("Expected finite nonnegative heat")
+    if not np.isin(mask, [0, 1]).all():
+        raise ValueError("Expected a binary mask")
+    total = heatmap.sum()
+    return heatmap[mask.astype(bool)].sum() / total if total else np.nan
+
+
 def _pair(value, name):
     """Convert an integer or (height, width) pair to two positive integers."""
     if isinstance(value, (int, np.integer)):

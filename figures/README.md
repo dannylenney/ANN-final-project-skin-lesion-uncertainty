@@ -4,18 +4,19 @@ All figures for the blog post and the README. Each row says what the figure show
 
 ## Made from committed files
 
-These two need only the files in `results/predictions/`. No images, models or GPU. From the repository root:
+These three need only committed files in `results/`. No images, models or GPU. From the repository root:
 
 ```bash
 python figures/make_figures.py
 ```
 
-It calls `evaluate()` and `save_results()` in `src/evaluate.py`. It also rewrites `results/auroc_per_class.csv` and `results/referral_curves.csv` with the same values.
+It calls `evaluate()` and `save_results()` in `src/evaluate.py`, and `plot_overlap()` in `src/lesion_overlap.py`. It also rewrites `results/auroc_per_class.csv` and `results/referral_curves.csv` with the same values.
 
 | Figure | What it shows | Code |
 |---|---|---|
 | `auroc_per_class.png` | For each model and true class, how well each of the six doubt scores ranks the model's mistakes above its correct answers (validation set). | `figures/make_figures.py`, or `python -m src.evaluate` |
 | `referral_curves.png` | For each model, the balanced accuracy left after the most doubtful 0 to 50% of validation images are set aside, for each doubt score and for random referral. | `figures/make_figures.py`, or `python -m src.evaluate` |
+| `heatmap_in_lesion.png` | For the scratch CNN and EfficientNet (seed 0, validation), the average share of Grad-CAM heat that falls inside the lesion mask, for correct and confident, wrong, and unsure predictions (H3). | `figures/make_figures.py`, or `python -m src.lesion_overlap --plot-only`. Both draw it from `results/heatmap_in_lesion.csv`. Remaking the CSV itself needs the lesion masks and the Grad-CAM maps: `python -m src.lesion_overlap MASK_ZIP GRADCAM_DIR` (see `results/lesion_overlap.md`). |
 
 ## Made from the data or the trained models
 
