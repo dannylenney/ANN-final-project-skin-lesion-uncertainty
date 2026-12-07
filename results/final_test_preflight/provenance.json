@@ -1,0 +1,26 @@
+{
+  "commit": "10985947270336377965c129e321f13556c7a048",
+  "device": "CPU",
+  "python": "3.11.15",
+  "versions": {
+    "tensorflow": "2.21.0",
+    "keras": "3.15.1",
+    "numpy": "2.4.6",
+    "scikit-learn": "1.9.0",
+    "pandas": "3.0.5"
+  },
+  "sha256": {
+    "biomedclip_seed0.keras": "999bccafbd75286c483f02a8d08f379995809f53f936c32ba10f00cbef644a83",
+    "biomedclip_seed1.keras": "ae888a36d73bec04a188a233554f991c1c257b456385da66bd642dc164e9631b",
+    "biomedclip_seed2.keras": "ed97919ba8285d73ccfbbc76ef54165ba2f3134a70d74a3bdd4c8020f1a1f1f3",
+    "imagenet_cnn_seed0.keras": "ecbbe538086b1ea81f5f09c9ec641545a09043db38baa92e2ed9e745ccfa06a4",
+    "imagenet_cnn_seed1.keras": "23dd72e0f4d07342ce38c4fbffebc5c8f4576733b7ae837252535dd34184aeff",
+    "imagenet_cnn_seed2.keras": "072653e39af5dc3285e0d1c07a32279adbc135c82526043e6b5354d1ea03e9c2",
+    "monet_seed0.keras": "10267ed6e10ffc06fe09c1210508abea3cdfa8de7ce63b1c52c272f9c0d5f6a9",
+    "monet_seed1.keras": "ff76dba93d15c17ca146d0b21de87aaf1e5bd1759089f8ed853c6a57b28eaa6f",
+    "monet_seed2.keras": "c405389e71d2ca52bfbf52c654cc8bbeecee62da16b74560c503008f6cac17bb",
+    "scratch_cnn_seed0.keras": "ad02b002a5c350fd012d2b847f535a5f55be25502045d3c961093e011ac7ffb1",
+    "scratch_cnn_seed1.keras": "98ee93da15c1ec4870760d8c39d09293fe994eda40e7b471a1bede73b0c7f271",
+    "scratch_cnn_seed2.keras": "b09db6c7d26bd17787c018867857eea179174904af26c99b7f3d0ad6f23af600"
+  }
+}

@@ -65,26 +65,31 @@ def evaluate(prediction_dir, models):
             members.append(df[PROB_COLUMNS].to_numpy())
         stacks[model] = np.stack(members)
 
+    return evaluate_stacks(stacks, labels.to_numpy())
+
+
+def evaluate_stacks(stacks, labels, include_curves=True):
+    """Compare all doubt scores against each model's seed-zero errors."""
     cross = {}
-    if set(models) == set(MODELS):
+    if set(stacks) == set(MODELS):
         means = np.stack([s.mean(axis=0) for s in stacks.values()])
         cross = {"model_MI": mutual_information(means), "model_vote": cross_model_disagreement(means)}
 
     rows, curves = [], []
     for model, stack in stacks.items():
-        wrong = np.asarray(CLASSES)[stack[0].argmax(axis=1)] != labels.to_numpy()
+        wrong = np.asarray(CLASSES)[stack[0].argmax(axis=1)] != labels
         scores = {"softmax": softmax_doubt(stack[0]), "seed_MI": mutual_information(stack),
                   "entropy": ensemble_entropy(stack), "seed_vote": seed_disagreement(stack), **cross}
         for group in ["overall", *CLASSES]:
-            mask = np.ones(len(ids), bool) if group == "overall" else labels.to_numpy() == group
+            mask = np.ones(len(labels), bool) if group == "overall" else labels == group
             y = wrong[mask]
             for name, score in scores.items():
                 auc = error_detection_auroc(score[mask], y)
                 rows.append(dict(model=model, group=group, measure=name, n=len(y), errors=y.sum(), auroc=auc))
-                if len(y):
-                    curve = referral_curve(score[mask], labels.to_numpy()[mask], y, np.arange(6) / 10)
+                if include_curves and len(y):
+                    curve = referral_curve(score[mask], labels[mask], y, np.arange(6) / 10)
                     curves.append(curve.assign(model=model, group=group, measure=name))
-    return pd.DataFrame(rows), pd.concat(curves, ignore_index=True)
+    return pd.DataFrame(rows), pd.concat(curves, ignore_index=True) if curves else pd.DataFrame()
 
 
 def save_results(table, curves, folder):
