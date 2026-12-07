@@ -179,7 +179,7 @@ Never cut the final test run or the write-up.
 - Done when:
   - [ ] Unit test on a hand-made heatmap and mask with a known answer
   - [ ] Table per model: average share inside the lesion for correct+confident vs wrong vs unsure
-  - [ ] Figure `results/figures/heatmap_in_lesion.png`
+  - [ ] Figure `figures/heatmap_in_lesion.png`
   - [ ] H3 marked supported / not supported / mixed in Results
 
 **#35 Test-time augmentation doubt** [Experiment, stretch] (Ofri)
@@ -199,7 +199,7 @@ Never cut the final test run or the write-up.
 - **Prediction files:** `results/predictions/<model>_seed<k>_<split>.csv`, columns `image_id, label, p_akiec ... p_vasc`. Model names: `scratch_cnn, imagenet_cnn, biomedclip, monet`.
 - **Image preprocessing:** center-crop to a square, resize to 224 (same for masks).
 - **Embeddings and heatmaps:** on Drive (`MyDrive/ANN-project/`), never in git.
-- **Figures:** `results/figures/`, PNG, titles and axis labels a non-technical reader understands.
+- **Figures:** `figures/`, PNG, titles and axis labels a non-technical reader understands.
 
 ## 6. Workflow habits (graded)
 
