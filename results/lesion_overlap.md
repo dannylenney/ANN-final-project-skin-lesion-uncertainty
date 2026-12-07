@@ -1,6 +1,6 @@
 # H3 on validation
 
-**H3 is mixed.** These numbers are for Grad-CAM on the two CNNs only; occlusion maps are not included. For the scratch CNN, correct/confident predictions had more heat inside the lesion than wrong or unsure predictions (70.8%, 58.3%, 54.2%). For EfficientNet the direction reversed (40.1%, 50.6%, 46.9%). The mask covers more of the image in some groups, so raw overlap also reflects lesion size. The [group table](heatmap_in_lesion.csv) gives the mean lesion area and the counts used for each mean.
+**H3 is mixed.** These numbers are for Grad-CAM on the two CNNs only; occlusion maps are not included. For the scratch CNN, correct/confident predictions had more heat inside the lesion than wrong or unsure predictions (70.8%, 58.3%, 54.2%). For EfficientNet the direction reversed (40.1%, 50.6%, 46.9%). The mask covers more of the image in some groups, so raw overlap also reflects lesion size. The [group table](heatmap_in_lesion.csv) gives the mean lesion area and the counts used for each mean. [Figure](../figures/heatmap_in_lesion.png)
 
 These are seed-0 predictions on 2,004 validation images. Confidence is the maximum predicted class probability. “Correct + confident” selects correct predictions at or above the model’s 80th percentile of confidence. “Unsure” selects predictions at or below its 20th percentile. Thresholds use the full validation cohort. All errors are in “wrong,” including those that also qualify as unsure.
 

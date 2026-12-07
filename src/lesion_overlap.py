@@ -56,7 +56,8 @@ def summarize(archive, model, method, samples, groups):
                    mean_share=subset.share.mean(), mean_mask_area=subset.area.mean())
 
 
-def analyze(mask_zip, gradcam_dir, output, occlusion_run=None, occlusion_predictions=None):
+def analyze(mask_zip, gradcam_dir, output, occlusion_run=None, occlusion_predictions=None,
+            figure_dir=REPO_ROOT / "figures"):
     val = load_split().query("split == 'val'").image_id
     manifest = pd.read_csv(gradcam_dir / "val_image_ids.csv").set_index("image_id")
     if not manifest.index.is_unique or set(manifest.index) != set(val):
@@ -84,9 +85,9 @@ def analyze(mask_zip, gradcam_dir, output, occlusion_run=None, occlusion_predict
     table.to_csv(output / "heatmap_in_lesion.csv", index=False)
     ax = table.pivot(index=["method", "model"], columns="group", values="mean_share").plot.bar(rot=25, ylim=(0, 1))
     ax.set(xlabel="", ylabel="Mean fraction of heatmap mass inside lesion")
-    (output / "figures").mkdir(exist_ok=True)
+    figure_dir.mkdir(parents=True, exist_ok=True)
     ax.figure.tight_layout()
-    ax.figure.savefig(output / "figures/heatmap_in_lesion.png")
+    ax.figure.savefig(figure_dir / "heatmap_in_lesion.png")
     plt.close(ax.figure)
 
 
