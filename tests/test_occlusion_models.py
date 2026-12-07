@@ -73,3 +73,18 @@ def test_works_with_occlusion_map(predictors):
     image = np.random.default_rng(1).random((8, 8, 3), dtype=np.float32)
     heatmap = occlusion_map(predict["monet"], image, patch=4, stride=4)
     assert heatmap.shape == (8, 8) and 0 <= heatmap.min() and heatmap.max() <= 1
+
+
+def test_check_completed_allows_a_partial_run():
+    from src.occlusion_models import check_completed
+    status = {"completed": {"scratch_cnn": ["A"], "monet": []}}
+    assert check_completed(status, ["A", "B", "C"], ["scratch_cnn", "imagenet_cnn", "monet"]) == \
+        {"scratch_cnn": 1, "imagenet_cnn": 0, "monet": 0}
+
+
+def test_check_completed_rejects_ids_outside_the_sample():
+    from src.occlusion_models import check_completed
+    with pytest.raises(ValueError, match="not in the sample"):
+        check_completed({"completed": {"monet": ["A", "Z"]}}, ["A", "B"], ["monet"])
+    with pytest.raises(ValueError, match="twice"):
+        check_completed({"completed": {"monet": ["A", "A"]}}, ["A", "B"], ["monet"])
