@@ -56,8 +56,38 @@ def summarize(archive, model, method, samples, groups):
                    mean_share=subset.share.mean(), mean_mask_area=subset.area.mean())
 
 
+GROUPS = ["correct + confident", "wrong", "unsure"]
+MODEL_NAMES = {"scratch_cnn": "Scratch CNN", "imagenet_cnn": "EfficientNet"}
+
+
+def plot_overlap(csv_path, path):
+    """Bar chart of the Grad-CAM rows of heatmap_in_lesion.csv; return the plotted percentages.
+
+    One group of bars per CNN, one bar per prediction group, height = mean_share x 100.
+    Occlusion rows are left out. Returns a DataFrame (models x groups) of the bar heights.
+    """
+    table = pd.read_csv(csv_path).query("method == 'Grad-CAM'")
+    values = (table.pivot(index="model", columns="group", values="mean_share") * 100)
+    values = values.reindex(index=list(MODEL_NAMES), columns=GROUPS)
+    if values.isna().any().any():
+        raise ValueError(f"{csv_path}: missing Grad-CAM rows for some model or group")
+    ax = values.rename(index=MODEL_NAMES).plot.bar(rot=0, ylim=(0, 100), figsize=(7, 4.5))
+    for bars in ax.containers:
+        ax.bar_label(bars, fmt="%.1f", padding=2)
+    ax.set(xlabel="", ylabel="Grad-CAM heat inside the lesion (%)",
+           title="Share of Grad-CAM heat inside the lesion mask (seed 0, validation)")
+    ax.legend(title="Prediction group")
+    ax.figure.tight_layout()
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    ax.figure.savefig(path, dpi=120)
+    plt.close(ax.figure)
+    return values
+
+
 def analyze(mask_zip, gradcam_dir, output, occlusion_run=None, occlusion_predictions=None,
-            figure_dir=REPO_ROOT / "figures"):
+            figure_dir=None):
+    """Write heatmap_in_lesion.csv to output and the figure to figure_dir (default: figures/)."""
+    figure_dir = REPO_ROOT / "figures" if figure_dir is None else figure_dir  # read at call time
     val = load_split().query("split == 'val'").image_id
     manifest = pd.read_csv(gradcam_dir / "val_image_ids.csv").set_index("image_id")
     if not manifest.index.is_unique or set(manifest.index) != set(val):
@@ -83,21 +113,23 @@ def analyze(mask_zip, gradcam_dir, output, occlusion_run=None, occlusion_predict
     table = pd.DataFrame(rows)
     output.mkdir(parents=True, exist_ok=True)
     table.to_csv(output / "heatmap_in_lesion.csv", index=False)
-    ax = table.pivot(index=["method", "model"], columns="group", values="mean_share").plot.bar(rot=25, ylim=(0, 1))
-    ax.set(xlabel="", ylabel="Mean fraction of heatmap mass inside lesion")
-    figure_dir.mkdir(parents=True, exist_ok=True)
-    ax.figure.tight_layout()
-    ax.figure.savefig(figure_dir / "heatmap_in_lesion.png")
-    plt.close(ax.figure)
+    plot_overlap(output / "heatmap_in_lesion.csv", figure_dir / "heatmap_in_lesion.png")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mask_zip", type=Path)
-    parser.add_argument("gradcam_dir", type=Path)
+    parser.add_argument("mask_zip", type=Path, nargs="?")
+    parser.add_argument("gradcam_dir", type=Path, nargs="?")
+    parser.add_argument("--plot-only", action="store_true",
+                        help="Only redraw figures/heatmap_in_lesion.png from results/heatmap_in_lesion.csv")
     parser.add_argument("--occlusion-run", type=Path, help="Run with maps on the centered 224-pixel crop")
     parser.add_argument("--occlusion-predictions", type=Path, help="Validation CSVs from the generating checkpoints")
     args = parser.parse_args()
+    if args.plot_only:
+        plot_overlap(REPO_ROOT / "results/heatmap_in_lesion.csv", REPO_ROOT / "figures/heatmap_in_lesion.png")
+        raise SystemExit
+    if args.mask_zip is None or args.gradcam_dir is None:
+        parser.error("mask_zip and gradcam_dir are required unless --plot-only")
     if bool(args.occlusion_run) != bool(args.occlusion_predictions):
         parser.error("Supply both occlusion inputs together")
     analyze(args.mask_zip, args.gradcam_dir, REPO_ROOT / "results",

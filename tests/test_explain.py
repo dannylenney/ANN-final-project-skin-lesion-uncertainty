@@ -152,3 +152,20 @@ def test_occlusion_groups_use_matching_validation_predictions(tmp_path, monkeypa
     assert len(table) == 12 and (table.n == 1).all()
     assert (table.query('group == "correct + confident"').mean_share == 1).all()
     assert (table.query('group != "correct + confident"').defined == 0).all()
+    # The figure goes to the (patched) repo root, never to the real figures/ folder.
+    assert (tmp_path / "figures" / "heatmap_in_lesion.png").exists()
+
+
+def test_h3_figure_plots_the_committed_csv(tmp_path):
+    import pandas as pd
+    from src.data import REPO_ROOT
+    from src.lesion_overlap import plot_overlap
+
+    csv = REPO_ROOT / "results" / "heatmap_in_lesion.csv"
+    values = plot_overlap(csv, tmp_path / "h3.png")
+    table = pd.read_csv(csv).query("method == 'Grad-CAM'")
+    assert values.shape == (2, 3) and (tmp_path / "h3.png").exists()
+    for row in table.itertuples():
+        assert values.loc[row.model, row.group] == row.mean_share * 100
+    assert values.round(1).loc["scratch_cnn"].tolist() == [70.8, 58.3, 54.2]
+    assert values.round(1).loc["imagenet_cnn"].tolist() == [40.1, 50.6, 46.9]
