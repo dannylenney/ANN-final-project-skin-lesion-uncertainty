@@ -61,8 +61,8 @@ def plot_unsure_gallery(images, table, path, n_per_class=3):
         ax.set_title(f"true {row['label']}, predicted {row['ensemble_pred']}\ndoubt {row['doubt']:.2f}",
                      fontsize=11, color="green" if right else "red")
     fig.suptitle("Most doubtful validation images per class\n"
-                 "doubt = 1 minus the top probability of the averaged prediction "
-                 "(4 models x 3 seeds); green = right, red = wrong", fontsize=11)
+                 "doubt = 1 minus the top probability of the averaged prediction (4 models x 3 seeds)\n"
+                 "green = averaged prediction right, red = wrong", fontsize=10)
     fig.savefig(path, dpi=100)
     plt.close(fig)
     return path
