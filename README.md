@@ -182,6 +182,7 @@ results/
   final_test_preflight/  CPU check of every model before the test run
   runs/          run_info.json of Colab runs
 docs/            project plan and blog post
+presentation/    final presentation slides
 ```
 
 ## How we worked and used AI
@@ -196,6 +197,10 @@ Each of us recorded the AI tools we used in commits (`Co-authored-by` lines) and
 - **Danny:** Claude Code with Claude Opus. Commits carry `Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>` (early ones `Co-authored-by: Claude <noreply@anthropic.com>`). PR #30: "Claude Code with Claude Opus 5.5."
 - **Jachin:** OpenAI Codex. Commits carry `Co-authored-by: Codex (GPT-6) <noreply@openai.com>`. PR #51: "Coding assistance from OpenAI Codex (GPT-6)." PR #33: "OpenAI Codex (GPT-6 and GPT-6.2 Sol)". PR #40: "OpenAI Codex (GPT-6.2 Astra)".
 - **Ofri:** ChatGPT. PR #44: "ChatGPT with GPT-6 (assisted with implementation, debugging, and testing)." PR #31: "OpenAI ChatGPT (GPT-6), used for AI-assisted implementation and debugging." Commit 20dd914 carries `Co-authored-by: GPT-6`.
+
+## Presentation
+
+The slides from our final presentation: [presentation/ANN_Final_Presentation.pdf](presentation/ANN_Final_Presentation.pdf).
 
 ## Team
 
