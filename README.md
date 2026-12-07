@@ -145,7 +145,16 @@ Sources: validation from [results/auroc_per_class.csv](results/auroc_per_class.c
 
 ### H3: do heatmaps fall inside the lesion
 
-TODO after #50.
+We measured how much of each Grad-CAM heatmap falls inside the lesion mask, for seed-0 predictions on the 2,004 validation images. "Correct + confident" are correct predictions in the top 20% of confidence, "unsure" are the bottom 20%, and "wrong" are all mistakes. Occlusion maps are not included.
+
+| Model | Correct + confident | Wrong | Unsure |
+|---|---:|---:|---:|
+| Scratch CNN | 70.8% | 58.3% | 54.2% |
+| EfficientNetB0 | 40.1% | 50.6% | 46.9% |
+
+**H3 is mixed.** The scratch CNN shows the expected pattern: more heat inside the lesion for correct, confident predictions. For EfficientNet the order is reversed. The lesions are also not the same size in each group (for the scratch CNN, the mask covers 37.8% of the image on average for correct + confident, against 32.8% for wrong and 30.7% for unsure), so part of the difference reflects lesion size.
+
+Sources: [results/heatmap_in_lesion.csv](results/heatmap_in_lesion.csv) and [results/lesion_overlap.md](results/lesion_overlap.md). Figure: [heatmap_in_lesion.png](figures/heatmap_in_lesion.png).
 
 ### Occlusion maps and nearest neighbors
 
