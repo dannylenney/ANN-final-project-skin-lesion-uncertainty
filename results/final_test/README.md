@@ -16,3 +16,5 @@ The final evaluation scored 1,512 official images once with four frozen models a
 [Per-seed metrics](per_seed.csv) · [AUROCs and counts](error_detection.csv) · [Validation checkpoint checks](checkpoint_checks.csv) · [Run provenance](provenance.json)
 
 An independent pass over the saved probabilities reproduced the 12 sets of class recalls and 192 AUROCs. No model or evaluation settings were changed after scoring.
+
+[Download all 12 prediction CSVs](predictions.zip). Each contains 1,512 rows. The archive is byte-for-byte identical to the saved CSVs and contains only the prediction tables. Archive SHA-256 is `7f56ab9feb3d1cbda97278c55ec54090b2c40798f243e4d4f77c1d3e80ab27ac`.
