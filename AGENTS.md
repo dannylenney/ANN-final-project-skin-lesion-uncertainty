@@ -16,7 +16,7 @@ The full plan and task list are in docs/plan.md.
 data/              raw and processed data (NOT in git, see README for download)
 embeddings/        saved encoder outputs as .npy (NOT in git)
 src/               reusable Python code (data loading, splits, models, uncertainty, evaluation, explanations)
-notebooks/         Colab or VSCode notebooks 00-07 that call code in src/
+notebooks/         Colab or VSCode notebooks 00-08 that call code in src/
 tests/             pytest tests for src/
 figures/           all figures, make_figures.py and a README with the code behind each figure
 results/splits/        the committed train/validation split (load it with load_split())
